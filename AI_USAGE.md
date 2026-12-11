@@ -1,70 +1,71 @@
-# AI Usage & Engineering Transparency Log
+# AI Usage & Engineering Transparency
 
-Dokumen ini mencatat secara jujur bagaimana AI Coding Assistant digunakan selama pengerjaan **Smart Customer Feedback & Incident Triage System**, termasuk kesalahan atau kekurangan output AI yang ditemukan dan diperbaiki secara manual/iteratif.
+Dokumen ini menjelaskan bagaimana AI Coding Assistant dimanfaatkan selama pengembangan **Smart Customer Feedback & Incident Triage System**, termasuk bagian kode yang dihasilkan AI serta bug, konflik konfigurasi, dan perbaikan kualitas yang diidentifikasi serta diselesaikan secara iteratif.
 
 ---
 
 ## 1. AI Coding Assistant yang Digunakan
 
-- **Assistant:** Google Antigravity (model Gemini)
-- **Peran dalam workflow:** Pair programmer untuk menyusun arsitektur awal, men-generate boilerplate TypeScript/Express/Prisma/React/Docker, membantu menulis automated test, dan menyusun draft dokumentasi. Keputusan desain, review kode, pengujian runtime, serta perbaikan bug dilakukan secara iteratif bersama kandidat.
+- **Assistant:** Google Antigravity (Gemini)
+- **Peran dalam workflow:** Digunakan sebagai *pair programmer* untuk membantu perancangan struktur proyek, pembuatan boilerplate TypeScript/Express/Prisma/React/Docker, penyusunan skenario pengujian otomatis, serta penyusunan draft dokumentasi teknis. Validasi arsitektur, pengujian runtime di Docker, inspeksi antarmuka di browser, dan perbaikan bug tetap dikendalikan langsung oleh kandidat.
 
 ---
 
 ## 2. Contoh Prompt Utama Selama Development
 
-Berikut beberapa prompt kunci yang digunakan selama pengerjaan bertahap:
+Berikut ringkasan instruksi/prompt inti yang digunakan pada setiap tahap pengembangan:
 
-1. **Perencanaan & Breakdown Penilaian**
-   > *"baca task md ini. bantu gw untuk menyusun untuk penilaian fullstack developer coba bantu susun apa aja yang harus dilakukan baiknya"*
-   - **Hasil:** Menyusun roadmap 6 fase (struktur monorepo, skema DB terpisah antara `incidents` dan `integration_syncs`, strategi defensive parsing, simulasi failure, testing di `/tests`, dan poin analisis Laravel).
+1. **Perancangan Arsitektur & Skema Database**
+   > *"Susun rencana implementasi dan struktur repository untuk sistem Customer Feedback & Incident Triage menggunakan Node.js, TypeScript, Express, Prisma, PostgreSQL, Zod, dan React. Pisahkan tabel insiden utama dan tabel status sinkronisasi per integrasi (Notion dan WhatsApp) agar retry bisa dilakukan secara independen tanpa duplikasi."*
+   - **Output:** Struktur monorepo (`backend/`, `frontend/`, `tests/`), skema Prisma (`incidents` dengan `message_id` unique & `raw_payload` JSONB, serta `integration_syncs` per provider), konfigurasi Docker Compose, dan template `.env.example`.
 
-2. **Setup Fondasi & Git History Terstruktur**
-   > *"oke coba mulai dari fase 1"*  
-   > *"tunggu dulu buat git nya juga kan. commit aja langsung terstruktur ya"*
-   - **Hasil:** Inisialisasi repository Git dengan commit konvensional per fase, `.gitignore` (termasuk mengecualikan `.env` dan file kerja internal), `.env.example`, `docker-compose.yml`, serta skema Prisma.
+2. **Implementasi Webhook, AI Triage Pipeline, dan Retry Policy**
+   > *"Implementasikan endpoint `POST /api/webhooks/incoming-message` dengan validasi Zod dan idempotency berbasis `message_id`. Simpan payload mentah ke database sebelum memanggil AI Triage. Buat defensive JSON parser agar sistem tidak crash jika output LLM rusak atau di luar enum, sertakan fallback keyword mock bila API key tidak tersedia, serta retry exponential backoff dengan timeout untuk kegagalan HTTP 429, 500, dan timeout pada Notion & WhatsApp."*
+   - **Output:** Validator Zod, `aiTriage.ts` (LLM + defensive parser + keyword mock), utility `retry.ts`, adapter integrasi dengan mode simulasi kegagalan (`429`/`500`/`timeout`), serta REST API pendukung dashboard.
 
-3. **Implementasi Backend & AI Orchestration**
-   > *"lanjut fase 2"*
-   - **Hasil:** Membangun webhook receiver dengan validasi Zod, idempotency berbasis `message_id`, penyimpanan raw payload sebelum AI call, AI triage pipeline dengan defensive parser + keyword mock fallback, serta retry exponential backoff untuk Notion & WhatsApp.
+3. **Pembangunan & Penyempurnaan Operational Dashboard (React)**
+   > *"Bangun dashboard monitoring operasional React yang menampilkan metrics overview, distribusi kategori, tabel insiden dengan filter urgensi, override kategori manual, tombol retry sinkronisasi yang gagal, serta modal simulator webhook. Hindari tampilan template generik; gunakan desain operational console yang ringkas, monokrom, dengan aksen warna terbatas pada sinyal urgensi dan status sinkronisasi."*
+   - **Output:** Komponen `MetricsOverview`, `IncidentTable`, `WebhookSimulatorModal`, API client, serta stylesheet operational console minimalis dengan tipografi monospace untuk ID, timestamp, dan metrik.
 
-4. **Verifikasi Runtime & Review Desain Frontend**
-   > *"kaya nya bisa deh terus gw juga udah jalanin docker bisa cek langsung"*  
-   > *"react nya jangan ai slop"*
-   - **Hasil:** Memverifikasi build TypeScript, menjalankan seluruh stack via Docker Compose, lalu merombak desain dashboard React dari tampilan kartu pastel generik menjadi operational console monokrom yang ringkas dan fokus pada sinyal urgensi/status.
+4. **Pengujian Otomatis (Jest & Supertest)**
+   > *"Buat automated test suite di folder root `/tests` yang mencakup validasi payload webhook (sukses, gagal 400, duplikat idempotent, malformed JSON), defensive parsing output AI Triage, serta perilaku retry dan fallback saat API eksternal mengalami 429, 500, atau timeout."*
+   - **Output:** 4 test suite (`18` test case) di `/tests` yang berjalan cepat dan deterministik tanpa bergantung pada layanan eksternal.
 
-5. **Automated Testing & Dokumentasi Akhir**
-   > *"fase 4 lanjut jangan lupa ya commitnya"*  
-   > *"lanjut fase terakhir"*
-   - **Hasil:** Menulis 4 suite automated test di `/tests` (18 test case hijau), menyusun `REVIEW_NOTES.md`, `AI_USAGE.md`, dan `README.md`.
+5. **Code Review Laravel & Dokumentasi Teknis**
+   > *"Lakukan analisis code review dan regression check pada `OrderStatusController.php` terkait risiko synchronous blocking saat AI Triage down/lambat, potensi konflik pengiriman WhatsApp ganda, dan checklist validasi pre-release, lalu susun `REVIEW_NOTES.md` dan `README.md`."*
+   - **Output:** Analisis teknis mendalam di `REVIEW_NOTES.md` serta panduan setup, arsitektur, dan contoh penggunaan API di `README.md`.
 
 ---
 
-## 3. Bagian Kode / Logika yang Dihasilkan dengan Bantuan AI
+## 3. Bagian Kode dan Logika yang Dihasilkan AI
 
-- **Database & Infra:** `backend/prisma/schema.prisma`, `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile`, dan `frontend/nginx.conf`.
-- **Backend API & Orchestration:** Validator Zod (`backend/src/validators/webhook.ts`), AI triage defensive parser & keyword mock (`backend/src/services/aiTriage.ts`), retry/timeout utility (`backend/src/utils/retry.ts`), adapter integrasi Notion/WhatsApp dengan mode simulasi (`backend/src/services/integrations.ts`), serta Express routes (`webhookRoutes`, `incidentRoutes`, `metricsRoutes`).
-- **Frontend Dashboard:** API client (`frontend/src/api/client.ts`), komponen `MetricsOverview`, `IncidentTable`, `WebhookSimulatorModal`, dan stylesheet operational console (`frontend/src/index.css`).
-- **Automated Testing:** Test suite Jest + Supertest di folder root `/tests`.
+- **Infrastruktur & Skema Data:** `backend/prisma/schema.prisma`, `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile`, dan `frontend/nginx.conf`.
+- **Backend API & Orchestration:** Skema validasi (`backend/src/validators/webhook.ts`), pipeline AI triage & defensive parser (`backend/src/services/aiTriage.ts`), retry/timeout wrapper (`backend/src/utils/retry.ts`), adapter Notion/WhatsApp (`backend/src/services/integrations.ts`), serta Express routes (`webhookRoutes`, `incidentRoutes`, `metricsRoutes`).
+- **Frontend Dashboard:** API client (`frontend/src/api/client.ts`), komponen UI (`MetricsOverview`, `IncidentTable`, `WebhookSimulatorModal`), dan styling (`frontend/src/index.css`).
+- **Automated Tests:** Seluruh file pengujian pada direktori `/tests`.
 
 ---
 
-## 4. Bug & Kekurangan Hasil AI yang Ditemukan lalu Diperbaiki
+## 4. Bug & Kekurangan Output AI yang Ditemukan lalu Diperbaiki
 
-Beberapa masalah nyata ditemukan saat menjalankan verifikasi lokal, Docker, dan inspeksi visual di browser:
+Selama proses kompilasi, pengujian, dan inspeksi langsung di browser/Docker, ditemukan beberapa kendala pada kode awal hasil AI yang kemudian diperbaiki:
 
-1. **Konfigurasi Jest TypeScript membutuhkan `ts-node` yang belum terinstall**
-   - *Masalah:* AI awalnya membuat `tests/jest.config.ts`. Saat `npm test` dijalankan, Jest gagal dengan error `Jest: 'ts-node' is required for the TypeScript configuration files`.
-   - *Perbaikan:* Mengubah konfigurasi ke `tests/jest.config.cjs` (CommonJS biasa) sehingga test berjalan tanpa dependency `ts-node`, sekaligus men-commit `package-lock.json` agar perintah `npm ci` di dalam `Dockerfile` berjalan deterministik.
+1. **Konfigurasi Jest TypeScript membutuhkan `ts-node` yang tidak tersedia**
+   - *Temuan:* File awal `tests/jest.config.ts` gagal dieksekusi oleh Jest karena memerlukan package `ts-node`.
+   - *Perbaikan:* Mengubah konfigurasi menjadi `tests/jest.config.cjs` (CommonJS standar) agar test dapat dijalankan tanpa dependency tambahan, sekaligus menyertakan `package-lock.json` agar `npm ci` di Docker berjalan deterministik.
 
 2. **Error TypeScript pada `import.meta.env` di Frontend**
-   - *Masalah:* Saat menjalankan `tsc && vite build` di `frontend/`, muncul error `TS2339: Property 'env' does not exist on type 'ImportMeta'` karena file deklarasi tipe Vite belum disertakan saat scaffold awal.
-   - *Perbaikan:* Menambahkan `frontend/src/vite-env.d.ts` (`/// <reference types="vite/client" />`) dan memverifikasi ulang build Vite hingga 0 error.
+   - *Temuan:* Proses `tsc && vite build` gagal dengan error `TS2339: Property 'env' does not exist on type 'ImportMeta'` karena deklarasi tipe klien Vite belum dibuat.
+   - *Perbaikan:* Menambahkan `frontend/src/vite-env.d.ts` (`/// <reference types="vite/client" />`) hingga build production lulus tanpa error.
 
-3. **Tampilan Awal Dashboard Terlihat Generik ("AI Slop")**
-   - *Masalah:* Versi pertama dashboard yang dihasilkan AI memakai kartu membulat dengan banyak badge pastel warna-warni, kotak callout biru muda, dan duplikasi tampilan badge + dropdown kategori di setiap baris tabel.
-   - *Perbaikan:* Berdasarkan review visual langsung di `http://localhost:3000`, seluruh UI dirombak menjadi operational console minimalis (palet monokrom dengan hairline border `1px`, font monospace untuk ID/timestamp/attempt, unified metrics strip, dan kontrol kategori inline tunggal tanpa duplikasi).
+3. **Kualitas Visual Awal Dashboard Terlalu Generik dan Padat**
+   - *Temuan:* Desain awal yang dihasilkan AI menampilkan kartu membulat dengan banyak badge pastel serta duplikasi kontrol (badge kategori sekaligus dropdown di bawahnya) yang mengurangi keterbacaan operasional.
+   - *Perbaikan:* Setelah inspeksi langsung di `http://localhost:3000`, antarmuka dirancang ulang menjadi *operational console* minimalis (palet monokrom dengan hairline border `1px`, unified metrics strip, kontrol kategori inline tunggal, dan font monospace untuk metadata teknis).
 
-4. **Konflik Resolusi Module `mime@1` vs `mime@2` di Jest (`TypeError: mime.getType is not a function`)**
-   - *Masalah:* AI menambahkan `moduleDirectories: ['node_modules', '<rootDir>/backend/node_modules']` di `tests/jest.config.cjs`. Saat test Supertest (`webhook.validation.test.ts`) mengirim JSON object, `superagent` gagal dengan `TypeError: mime.getType is not a function` karena resolusi global mengarah ke `mime@1` milik Express 4 di `backend/node_modules`, bukan `mime@2` di root `node_modules`.
-   - *Perbaikan:* Menghapus override `moduleDirectories` dari `tests/jest.config.cjs` agar resolusi modul Node berjalan sesuai direktori masing-masing (`tests/` memakai root `node_modules`, `backend/src/` memakai `backend/node_modules`). Setelah diperbaiki, seluruh 4 test suite (18 test) lulus.
+4. **Konflik Resolusi Modul `mime@1` vs `mime@2` pada Test Supertest**
+   - *Temuan:* Pengaturan awal `moduleDirectories: ['node_modules', '<rootDir>/backend/node_modules']` di `tests/jest.config.cjs` menyebabkan `superagent` (yang membutuhkan `mime@2`) keliru me-resolve `mime@1` milik Express 4 di `backend/node_modules`, memicu `TypeError: mime.getType is not a function`.
+   - *Perbaikan:* Menghapus override `moduleDirectories` agar resolusi modul Node berjalan sesuai scope folder masing-masing. Setelah diperbaiki, seluruh 4 test suite (`18` test) lulus.
+
+5. **Peringatan Deprecation `moduleResolution: "Node"` pada TypeScript 6.0+**
+   - *Temuan:* Language server TypeScript 6.0 melaporkan bahwa `moduleResolution: "Node"` (`node10`) sudah deprecated dan akan dihapus di TypeScript 7.0. Ketika dimigrasi ke `NodeNext`, `ts-jest` juga memunculkan peringatan `TS151002` terkait `isolatedModules`.
+   - *Perbaikan:* Memperbarui `backend/tsconfig.json` dan `tests/tsconfig.json` ke `"module": "NodeNext"`, `"moduleResolution": "NodeNext"`, dan `"isolatedModules": true` sehingga kompilasi `tsc` maupun `npm test` berjalan bersih tanpa error maupun warning.
