@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "test": "jest --config tests/jest.config.ts"
+    "test": "jest --config tests/jest.config.cjs"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",
