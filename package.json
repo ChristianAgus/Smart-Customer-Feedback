@@ -1,0 +1,16 @@
+{
+  "name": "smart-incident-triage-system",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "jest --config tests/jest.config.ts"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.14",
+    "@types/supertest": "^6.0.2",
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0",
+    "ts-jest": "^29.2.6",
+    "typescript": "^5.8.2"
+  }
+}

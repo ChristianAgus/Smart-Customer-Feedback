@@ -1,0 +1,64 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum IntegrationProvider {
+  notion
+  whatsapp
+}
+
+enum IntegrationStatus {
+  pending
+  success
+  failed
+}
+
+model Incident {
+  id                   String            @id @default(cuid())
+  messageId            String            @unique @map("message_id")
+  senderPhone          String            @map("sender_phone")
+  customerName         String            @map("customer_name")
+  messageText          String            @map("message_text")
+  messageTimestamp     DateTime          @map("message_timestamp")
+  rawPayload           Json              @map("raw_payload")
+
+  category             String?
+  sentiment            String?
+  urgency              String?
+  summary              String?
+  aiProvider           String?           @map("ai_provider")
+  isCategoryOverridden Boolean           @default(false) @map("is_category_overridden")
+
+  syncs                IntegrationSync[]
+
+  createdAt            DateTime          @default(now()) @map("created_at")
+  updatedAt            DateTime          @updatedAt @map("updated_at")
+
+  @@index([urgency])
+  @@index([category])
+  @@index([createdAt])
+  @@map("incidents")
+}
+
+model IntegrationSync {
+  id            String              @id @default(cuid())
+  incidentId    String              @map("incident_id")
+  incident      Incident            @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  provider      IntegrationProvider
+  status        IntegrationStatus   @default(pending)
+  attempts      Int                 @default(0)
+  lastError     String?             @map("last_error")
+  externalId    String?             @map("external_id")
+  lastAttemptAt DateTime?           @map("last_attempt_at")
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
+
+  @@unique([incidentId, provider])
+  @@index([status])
+  @@map("integration_syncs")
+}
