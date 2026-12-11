@@ -9,7 +9,8 @@ interface WebhookSimulatorModalProps {
   onNotify: (message: string, type: 'success' | 'error') => void;
 }
 
-const generateMessageId = () => `MSG-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+const generateMessageId = () =>
+  `MSG-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
 export function WebhookSimulatorModal({
   isOpen,
@@ -71,113 +72,135 @@ export function WebhookSimulatorModal({
       });
       await onSubmitted();
       onNotify(
-        `Webhook ${incident.messageId} diproses (${incident.urgency} • ${incident.category})`,
+        `Processed ${incident.messageId} (${incident.urgency} · ${incident.category})`,
         'success'
       );
       onClose();
     } catch (error) {
-      onNotify(error instanceof Error ? error.message : 'Gagal mengirim webhook', 'error');
+      onNotify(error instanceof Error ? error.message : 'Failed to send webhook', 'error');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sim-modal-title">
-      <div className="modal-card">
-        <div className="modal-header">
-          <div>
-            <h2 id="sim-modal-title">Simulate Incoming Webhook</h2>
-            <p className="muted-text">
-              Test end-to-end AI triage, Notion sync, WhatsApp auto-reply, and failure retries.
-            </p>
-          </div>
-          <button type="button" className="btn-icon" onClick={onClose} aria-label="Close">
+    <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="sim-title">
+      <div className="modal-box">
+        <div className="modal-head">
+          <h2 id="sim-title">Simulate Incoming Webhook</h2>
+          <button type="button" className="modal-close" onClick={onClose} aria-label="Close">
             ✕
           </button>
         </div>
 
-        <div className="preset-bar">
-          <span className="preset-label">Quick Presets:</span>
-          <button type="button" className="btn-chip" onClick={() => applyPreset('critical')}>
-            Critical Bug
-          </button>
-          <button type="button" className="btn-chip" onClick={() => applyPreset('normal')}>
-            Low / Feature Request
-          </button>
-          <button type="button" className="btn-chip" onClick={() => applyPreset('notion429')}>
-            Billing + Notion 429
-          </button>
-          <button type="button" className="btn-chip" onClick={() => applyPreset('waTimeout')}>
-            Bug + WA Timeout
-          </button>
-        </div>
+        <form onSubmit={handleSubmit}>
+          <div className="modal-body">
+            <div className="preset-row">
+              <button
+                type="button"
+                className="btn btn-xs btn-outline"
+                onClick={() => applyPreset('critical')}
+              >
+                Critical Bug
+              </button>
+              <button
+                type="button"
+                className="btn btn-xs btn-outline"
+                onClick={() => applyPreset('normal')}
+              >
+                Low / Feature
+              </button>
+              <button
+                type="button"
+                className="btn btn-xs btn-outline"
+                onClick={() => applyPreset('notion429')}
+              >
+                Billing + Notion 429
+              </button>
+              <button
+                type="button"
+                className="btn btn-xs btn-outline"
+                onClick={() => applyPreset('waTimeout')}
+              >
+                Bug + WA Timeout
+              </button>
+            </div>
 
-        <form onSubmit={handleSubmit} className="modal-form">
-          <div className="form-row">
-            <label className="form-field">
-              <span>Customer Name</span>
-              <input
-                type="text"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
+            <div className="field-grid">
+              <div className="field">
+                <label htmlFor="sim-name">Customer Name</label>
+                <input
+                  id="sim-name"
+                  type="text"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="sim-phone">Sender Phone</label>
+                <input
+                  id="sim-phone"
+                  type="text"
+                  value={senderPhone}
+                  onChange={(e) => setSenderPhone(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor="sim-message">Message Text</label>
+              <textarea
+                id="sim-message"
+                rows={3}
+                value={messageText}
+                onChange={(e) => setMessageText(e.target.value)}
                 required
               />
-            </label>
-            <label className="form-field">
-              <span>Sender Phone</span>
-              <input
-                type="text"
-                value={senderPhone}
-                onChange={(e) => setSenderPhone(e.target.value)}
-                required
-              />
-            </label>
+            </div>
+
+            <div className="field-grid">
+              <div className="field">
+                <label htmlFor="sim-notion">Notion Failure Mode</label>
+                <select
+                  id="sim-notion"
+                  value={notionFailure}
+                  onChange={(e) => setNotionFailure(e.target.value as FailureSimulationMode)}
+                >
+                  <option value="none">Normal</option>
+                  <option value="429">HTTP 429 (Rate Limit)</option>
+                  <option value="500">HTTP 500 (Server Error)</option>
+                  <option value="timeout">Timeout</option>
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="sim-wa">WhatsApp Failure Mode</label>
+                <select
+                  id="sim-wa"
+                  value={whatsappFailure}
+                  onChange={(e) => setWhatsappFailure(e.target.value as FailureSimulationMode)}
+                >
+                  <option value="none">Normal</option>
+                  <option value="429">HTTP 429 (Rate Limit)</option>
+                  <option value="500">HTTP 500 (Server Error)</option>
+                  <option value="timeout">Timeout</option>
+                </select>
+              </div>
+            </div>
           </div>
 
-          <label className="form-field">
-            <span>Message Text</span>
-            <textarea
-              rows={3}
-              value={messageText}
-              onChange={(e) => setMessageText(e.target.value)}
-              required
-            />
-          </label>
-
-          <div className="form-row">
-            <label className="form-field">
-              <span>Simulate Notion Failure</span>
-              <select
-                value={notionFailure}
-                onChange={(e) => setNotionFailure(e.target.value as FailureSimulationMode)}
-              >
-                <option value="none">None (Normal)</option>
-                <option value="429">HTTP 429 (Rate Limit)</option>
-                <option value="500">HTTP 500 (Server Error)</option>
-                <option value="timeout">Timeout</option>
-              </select>
-            </label>
-            <label className="form-field">
-              <span>Simulate WhatsApp Failure</span>
-              <select
-                value={whatsappFailure}
-                onChange={(e) => setWhatsappFailure(e.target.value as FailureSimulationMode)}
-              >
-                <option value="none">None (Normal)</option>
-                <option value="429">HTTP 429 (Rate Limit)</option>
-                <option value="500">HTTP 500 (Server Error)</option>
-                <option value="timeout">Timeout</option>
-              </select>
-            </label>
-          </div>
-
-          <div className="modal-actions">
-            <button type="button" className="btn-secondary" onClick={onClose} disabled={submitting}>
+          <div className="modal-foot">
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={onClose}
+              disabled={submitting}
+            >
               Cancel
             </button>
-            <button type="submit" className="btn-primary" disabled={submitting}>
-              {submitting ? 'Sending & Triaging...' : 'Send Webhook'}
+            <button type="submit" className="btn btn-dark" disabled={submitting}>
+              {submitting ? 'Sending...' : 'Send Webhook'}
             </button>
           </div>
         </form>

@@ -5,11 +5,11 @@ interface MetricsOverviewProps {
   loading: boolean;
 }
 
-const CATEGORY_COLORS: Record<string, string> = {
-  'Bug/Technical Issue': '#ef4444',
-  Billing: '#f59e0b',
+const CATEGORY_SWATCHES: Record<string, string> = {
+  'Bug/Technical Issue': '#18181b',
+  Billing: '#d97706',
   'Feature Request': '#6366f1',
-  'General Inquiry': '#0ea5e9',
+  'General Inquiry': '#a1a1aa',
 };
 
 export function MetricsOverview({ metrics, loading }: MetricsOverviewProps) {
@@ -18,60 +18,64 @@ export function MetricsOverview({ metrics, loading }: MetricsOverviewProps) {
   const failedSyncs = metrics?.failedSyncsCount ?? 0;
 
   return (
-    <section className="metrics-grid" aria-label="Metrics Overview">
-      <div className="kpi-stack">
-        <div className="card kpi-card">
-          <span className="kpi-label">Total Messages</span>
-          <strong className="kpi-value">{loading && !metrics ? '—' : total}</strong>
-          <span className="kpi-hint">Incoming webhook events stored</span>
-        </div>
-
-        <div className="card kpi-card kpi-card--danger">
-          <span className="kpi-label">High / Critical Tickets</span>
-          <strong className="kpi-value">{loading && !metrics ? '—' : highCritical}</strong>
-          <span className="kpi-hint">Auto-escalated to Notion &amp; WhatsApp</span>
-        </div>
-
-        <div className="card kpi-card kpi-card--warn">
-          <span className="kpi-label">Failed Syncs</span>
-          <strong className="kpi-value">{loading && !metrics ? '—' : failedSyncs}</strong>
-          <span className="kpi-hint">Integrations awaiting manual retry</span>
-        </div>
+    <section className="metrics-strip" aria-label="Metrics Overview">
+      <div className="metric-cell">
+        <span className="metric-label">Total Messages</span>
+        <span className="metric-number">{loading && !metrics ? '—' : total}</span>
+        <span className="metric-foot">Stored webhooks</span>
       </div>
 
-      <div className="card distribution-card">
-        <div className="card-header-inline">
-          <h2>Category Distribution</h2>
-          <span className="muted-text">{total} total</span>
-        </div>
+      <div className="metric-cell">
+        <span className="metric-label">High / Critical</span>
+        <span
+          className={`metric-number ${highCritical > 0 ? 'metric-number--critical' : ''}`}
+        >
+          {loading && !metrics ? '—' : highCritical}
+        </span>
+        <span className="metric-foot">Escalated incidents</span>
+      </div>
 
-        <div className="distribution-list">
+      <div className="metric-cell">
+        <span className="metric-label">Failed Syncs</span>
+        <span className={`metric-number ${failedSyncs > 0 ? 'metric-number--warn' : ''}`}>
+          {loading && !metrics ? '—' : failedSyncs}
+        </span>
+        <span className="metric-foot">Needs retry</span>
+      </div>
+
+      <div className="metric-cell">
+        <span className="metric-label">Category Distribution</span>
+        <div className="dist-bar" role="img" aria-label="Category distribution bar">
           {CATEGORIES.map((category) => {
             const count = metrics?.categoryDistribution?.[category] ?? 0;
-            const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+            const widthPct = total > 0 ? (count / total) * 100 : 0;
+            if (widthPct <= 0) return null;
             return (
-              <div key={category} className="distribution-row">
-                <div className="distribution-meta">
-                  <span className="distribution-name">
-                    <span
-                      className="color-dot"
-                      style={{ backgroundColor: CATEGORY_COLORS[category] ?? '#64748b' }}
-                    />
-                    {category}
-                  </span>
-                  <span className="distribution-count">
-                    {count} <span className="muted-text">({pct}%)</span>
-                  </span>
-                </div>
-                <div className="progress-track">
-                  <div
-                    className="progress-fill"
-                    style={{
-                      width: `${pct}%`,
-                      backgroundColor: CATEGORY_COLORS[category] ?? '#64748b',
-                    }}
+              <div
+                key={category}
+                className="dist-segment"
+                style={{
+                  width: `${widthPct}%`,
+                  backgroundColor: CATEGORY_SWATCHES[category] ?? '#71717a',
+                }}
+                title={`${category}: ${count}`}
+              />
+            );
+          })}
+        </div>
+        <div className="dist-legend">
+          {CATEGORIES.map((category) => {
+            const count = metrics?.categoryDistribution?.[category] ?? 0;
+            return (
+              <div key={category} className="dist-item">
+                <span className="dist-item-left" title={category}>
+                  <span
+                    className="dist-swatch"
+                    style={{ backgroundColor: CATEGORY_SWATCHES[category] ?? '#71717a' }}
                   />
-                </div>
+                  {category}
+                </span>
+                <span className="dist-val">{count}</span>
               </div>
             );
           })}

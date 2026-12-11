@@ -31,7 +31,7 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 4000);
+    const timer = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -79,7 +79,7 @@ export default function App() {
       await loadDashboard(selectedUrgency);
       showToast(
         retriedProviders.length > 0
-          ? `Retried sync (${retriedProviders.join(', ')}) completed`
+          ? `Retried ${retriedProviders.join(', ')}`
           : 'No failed syncs to retry',
         'success'
       );
@@ -91,48 +91,50 @@ export default function App() {
   };
 
   return (
-    <div className="app-shell">
-      <header className="top-header">
-        <div>
-          <div className="eyebrow">Operational Monitoring Console</div>
-          <h1>Smart Customer Feedback &amp; Incident Triage</h1>
-        </div>
+    <div>
+      <header className="topbar">
+        <div className="topbar-inner">
+          <div className="brand">
+            <span className="brand-mark">IT</span>
+            <span className="brand-title">Incident Triage</span>
+            <span className="brand-divider">/</span>
+            <span className="brand-sub">Operations</span>
+          </div>
 
-        <div className="header-actions">
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => void loadDashboard(selectedUrgency)}
-            disabled={loading}
-          >
-            {loading ? 'Refreshing...' : 'Refresh'}
-          </button>
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => setSimulatorOpen(true)}
-          >
-            + Simulate Webhook
-          </button>
+          <div className="topbar-actions">
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => void loadDashboard(selectedUrgency)}
+              disabled={loading}
+            >
+              {loading ? 'Syncing...' : 'Refresh'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-dark"
+              onClick={() => setSimulatorOpen(true)}
+            >
+              + Simulate Webhook
+            </button>
+          </div>
         </div>
       </header>
 
-      {error && (
-        <div className="alert-banner alert-banner--error" role="alert">
-          <span>Connection error: {error}</span>
-          <button type="button" className="btn-link" onClick={() => void loadDashboard(selectedUrgency)}>
-            Try again
-          </button>
-        </div>
-      )}
+      <main className="page-container">
+        {error && (
+          <div className="error-strip" role="alert">
+            <span>API connection error: {error}</span>
+            <button
+              type="button"
+              className="inline-link"
+              onClick={() => void loadDashboard(selectedUrgency)}
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
-      {toast && (
-        <div className={`toast toast--${toast.type}`} role="status">
-          {toast.message}
-        </div>
-      )}
-
-      <main className="main-content">
         <MetricsOverview metrics={metrics} loading={loading} />
 
         <IncidentTable
@@ -145,6 +147,12 @@ export default function App() {
           busyIncidentId={busyIncidentId}
         />
       </main>
+
+      {toast && (
+        <div className={`toast toast--${toast.type}`} role="status">
+          {toast.message}
+        </div>
+      )}
 
       <WebhookSimulatorModal
         isOpen={simulatorOpen}

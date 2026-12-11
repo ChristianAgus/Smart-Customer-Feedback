@@ -19,87 +19,76 @@ interface IncidentTableProps {
 
 const URGENCY_FILTERS: Array<Urgency | 'All'> = ['All', 'Critical', 'High', 'Medium', 'Low'];
 
-function formatDateTime(iso: string): string {
+function formatTimestamp(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return date.toLocaleString('id-ID', {
     day: '2-digit',
     month: 'short',
-    year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   });
 }
 
-function getCategoryClass(category: string | null): string {
-  switch (category) {
-    case 'Bug/Technical Issue':
-      return 'badge-cat-bug';
-    case 'Billing':
-      return 'badge-cat-billing';
-    case 'Feature Request':
-      return 'badge-cat-feature';
-    default:
-      return 'badge-cat-general';
-  }
-}
-
 function getUrgencyClass(urgency: string | null): string {
   switch (urgency) {
     case 'Critical':
-      return 'badge-urg-critical';
+      return 'urgency--critical';
     case 'High':
-      return 'badge-urg-high';
+      return 'urgency--high';
     case 'Medium':
-      return 'badge-urg-medium';
+      return 'urgency--medium';
     default:
-      return 'badge-urg-low';
+      return 'urgency--low';
   }
 }
 
-function SyncPill({
+function SyncLedgerRow({
   label,
   sync,
   disabled,
-  onRetrySingle,
+  onRetry,
 }: {
   label: string;
   sync?: IntegrationSync;
   disabled: boolean;
-  onRetrySingle: () => void;
+  onRetry: () => void;
 }) {
   if (!sync) {
     return (
-      <div className="sync-row">
-        <span className="sync-badge sync-badge--skipped">
-          <span className="status-dot" />
-          {label}: Not triggered
-        </span>
+      <div className="sync-line">
+        <div className="sync-line-top">
+          <span className="sync-provider">{label}</span>
+          <span className="sync-status sync-status--none">—</span>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="sync-row">
-      <span
-        className={`sync-badge sync-badge--${sync.status}`}
-        title={sync.lastError ?? sync.externalId ?? undefined}
-      >
-        <span className="status-dot" />
-        {label}: <strong>{sync.status}</strong> ({sync.attempts}x)
-      </span>
-      {sync.status === 'failed' && (
-        <button
-          type="button"
-          className="btn-inline-retry"
-          disabled={disabled}
-          onClick={onRetrySingle}
-          title={`Retry ${label} sync`}
-        >
-          Retry
-        </button>
-      )}
-      {sync.lastError && <div className="sync-error-text">{sync.lastError}</div>}
+    <div className="sync-line">
+      <div className="sync-line-top">
+        <span className="sync-provider">{label}</span>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          {sync.status === 'failed' && (
+            <button
+              type="button"
+              className="inline-link"
+              disabled={disabled}
+              onClick={onRetry}
+            >
+              retry
+            </button>
+          )}
+          <span
+            className={`sync-status sync-status--${sync.status}`}
+            title={sync.externalId ?? sync.lastError ?? undefined}
+          >
+            {sync.status} · {sync.attempts}x
+          </span>
+        </div>
+      </div>
+      {sync.lastError && <div className="sync-err">{sync.lastError}</div>}
     </div>
   );
 }
@@ -114,22 +103,19 @@ export function IncidentTable({
   busyIncidentId,
 }: IncidentTableProps) {
   return (
-    <section className="card table-card" aria-label="Incident Feed">
-      <div className="table-toolbar">
-        <div>
-          <h2>Incident Feed</h2>
-          <p className="muted-text">
-            Showing {incidents.length} {incidents.length === 1 ? 'message' : 'messages'}
-            {selectedUrgency !== 'All' ? ` filtered by ${selectedUrgency}` : ''}
-          </p>
+    <section className="panel" aria-label="Incident Feed">
+      <div className="panel-header">
+        <div className="panel-title-group">
+          <h2 className="panel-title">Incident Feed</h2>
+          <span className="panel-count">{incidents.length} items</span>
         </div>
 
-        <div className="filter-group" role="group" aria-label="Filter by urgency">
+        <div className="segmented" role="group" aria-label="Filter by urgency">
           {URGENCY_FILTERS.map((level) => (
             <button
               key={level}
               type="button"
-              className={`filter-pill ${selectedUrgency === level ? 'filter-pill--active' : ''}`}
+              className={`segmented-btn ${selectedUrgency === level ? 'segmented-btn--active' : ''}`}
               onClick={() => onUrgencyChange(level)}
             >
               {level}
@@ -139,70 +125,65 @@ export function IncidentTable({
       </div>
 
       {loading && incidents.length === 0 ? (
-        <div className="empty-state">Loading incidents...</div>
+        <div className="empty-box">Loading incidents...</div>
       ) : incidents.length === 0 ? (
-        <div className="empty-state">
-          <p>No incidents found for this filter.</p>
-          <p className="muted-text">
-            Click <strong>+ Simulate Webhook</strong> above to test an incoming customer message.
-          </p>
+        <div className="empty-box">
+          <p>No incidents match the current filter.</p>
+          <p>Use &ldquo;Simulate Webhook&rdquo; in the header to send a test message.</p>
         </div>
       ) : (
-        <div className="table-scroll">
-          <table className="incident-table">
+        <div className="table-wrap">
+          <table className="data-table">
             <thead>
               <tr>
-                <th>Customer &amp; AI Triage</th>
-                <th>Category (Manual Override)</th>
+                <th>Incident &amp; Triage Summary</th>
+                <th>Category</th>
                 <th>Urgency</th>
-                <th>Sync Status (Notion &amp; WA)</th>
-                <th>Actions</th>
+                <th>Integrations</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {incidents.map((incident) => {
                 const notionSync = incident.syncs.find((s) => s.provider === 'notion');
                 const waSync = incident.syncs.find((s) => s.provider === 'whatsapp');
-                const hasFailedSync = incident.syncs.some((s) => s.status !== 'success');
+                const hasFailed = incident.syncs.some((s) => s.status !== 'success');
                 const isBusy = busyIncidentId === incident.id;
 
                 return (
                   <tr key={incident.id}>
-                    <td className="col-message">
-                      <div className="customer-meta">
-                        <strong>{incident.customerName}</strong>
-                        <span className="muted-text">{incident.senderPhone}</span>
-                        <code className="msg-id">{incident.messageId}</code>
+                    <td className="col-incident">
+                      <div className="incident-head">
+                        <span className="customer-name">{incident.customerName}</span>
+                        <span className="id-tag">{incident.messageId}</span>
+                        <span className="mono-meta">{incident.senderPhone}</span>
                       </div>
-                      <p className="message-text">{incident.messageText}</p>
-                      {incident.summary && (
-                        <div className="ai-summary">
-                          <span className="ai-summary-label">AI Summary:</span> {incident.summary}
-                        </div>
-                      )}
-                      <div className="meta-footer">
-                        <span>{formatDateTime(incident.messageTimestamp)}</span>
+
+                      <p className="incident-body">{incident.messageText}</p>
+
+                      {incident.summary && <div className="triage-note">{incident.summary}</div>}
+
+                      <div className="incident-foot">
+                        <span className="mono-meta">{formatTimestamp(incident.messageTimestamp)}</span>
                         {incident.sentiment && (
-                          <span className={`sentiment-tag sentiment--${incident.sentiment.toLowerCase()}`}>
-                            {incident.sentiment}
-                          </span>
+                          <>
+                            <span className="meta-sep">/</span>
+                            <span>Sentiment: {incident.sentiment}</span>
+                          </>
                         )}
                         {incident.aiProvider && (
-                          <span className="provider-tag">AI: {incident.aiProvider}</span>
+                          <>
+                            <span className="meta-sep">/</span>
+                            <span className="mono-meta">engine:{incident.aiProvider}</span>
+                          </>
                         )}
                       </div>
                     </td>
 
-                    <td className="col-category">
-                      <div className="category-cell">
-                        <span className={`badge ${getCategoryClass(incident.category)}`}>
-                          {incident.category ?? 'Pending'}
-                        </span>
-                        {incident.isCategoryOverridden && (
-                          <span className="override-note">Manually overridden</span>
-                        )}
+                    <td>
+                      <div className="category-wrap">
                         <select
-                          aria-label={`Override category for ${incident.messageId}`}
+                          aria-label={`Category for ${incident.messageId}`}
                           className="category-select"
                           value={incident.category ?? 'General Inquiry'}
                           disabled={isBusy}
@@ -216,46 +197,48 @@ export function IncidentTable({
                             </option>
                           ))}
                         </select>
+                        {incident.isCategoryOverridden && (
+                          <span className="override-flag">manual override</span>
+                        )}
                       </div>
                     </td>
 
-                    <td className="col-urgency">
-                      <span className={`badge ${getUrgencyClass(incident.urgency)}`}>
+                    <td>
+                      <span className={`urgency-indicator ${getUrgencyClass(incident.urgency)}`}>
+                        <span className="urgency-dot" />
                         {incident.urgency ?? 'Pending'}
                       </span>
                     </td>
 
-                    <td className="col-syncs">
-                      <div className="sync-stack">
-                        <SyncPill
+                    <td>
+                      <div className="sync-ledger">
+                        <SyncLedgerRow
                           label="Notion"
                           sync={notionSync}
                           disabled={isBusy}
-                          onRetrySingle={() => onRetrySync(incident.id, 'notion')}
+                          onRetry={() => onRetrySync(incident.id, 'notion')}
                         />
-                        <SyncPill
+                        <SyncLedgerRow
                           label="WhatsApp"
                           sync={waSync}
                           disabled={isBusy}
-                          onRetrySingle={() => onRetrySync(incident.id, 'whatsapp')}
+                          onRetry={() => onRetrySync(incident.id, 'whatsapp')}
                         />
                       </div>
                     </td>
 
-                    <td className="col-actions">
-                      {hasFailedSync ? (
+                    <td>
+                      {hasFailed ? (
                         <button
                           type="button"
-                          className="btn-retry"
+                          className="btn btn-xs btn-danger-outline"
                           disabled={isBusy}
                           onClick={() => onRetrySync(incident.id)}
                         >
-                          {isBusy ? 'Retrying...' : 'Retry Failed'}
+                          {isBusy ? 'Retrying...' : 'Retry All'}
                         </button>
                       ) : (
-                        <span className="muted-text action-ok">
-                          {incident.syncs.length > 0 ? 'All synced' : 'No action'}
-                        </span>
+                        <span className="mono-meta">—</span>
                       )}
                     </td>
                   </tr>
