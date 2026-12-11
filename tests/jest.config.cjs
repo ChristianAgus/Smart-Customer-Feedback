@@ -5,7 +5,6 @@ module.exports = {
   rootDir: '..',
   roots: ['<rootDir>/tests'],
   testMatch: ['**/*.test.ts'],
-  moduleDirectories: ['node_modules', '<rootDir>/backend/node_modules'],
   transform: {
     '^.+\\.tsx?$': [
       'ts-jest',
